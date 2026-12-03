@@ -17,7 +17,7 @@ Companion to [`SPEC.md`](SPEC.md). This plan turns the prototype into a real, mu
 | Validation | **Zod** shared between client and server | One schema per payload |
 | Tests | Vitest (unit), Playwright (end-to-end), SQL tests for RLS | |
 
-> Alternative worth considering: build the host side as a **ServiceNow scoped app** (events, members, review tasks as tables) and keep only the 3D cake/slice pages as an external web app. The plan below assumes the standalone web app.
+> The MVP is a standalone web app. A ServiceNow edition is planned as a future iteration (milestone M7).
 
 ---
 
@@ -212,6 +212,20 @@ BADGE_SIGNING_KEY (Ed25519, for Open Badges 3.0)
 | **M4** | Launch | Control room with presence, synced launch broadcast, slice generation, slice page, review form, badge SVG/PNG + verify page, demo voucher codes, "slice ready" email, report page | End-to-end Playwright test: create → invite → message → launch → open slice → submit review |
 | **M5** | Meshy | Job worker, text/image-to-3D, GLB storage, clipping-plane slicing in `<SliceView />`, credit limits | Prompt → generated cake → sliced at launch |
 | **M6** | Real rewards & integrations | Gift-card provider (sandbox first), Open Badges 3.0 signing, ticket push (ServiceNow Table API, Jira, GitHub Issues), Teams Adaptive Card | Rewards arrive outside the app |
+| **M7** | ServiceNow edition *(future iteration)* | See section 11 | A go-live in ServiceNow can run its cake end to end |
+
+---
+
+## 11. Future iteration: ServiceNow edition (M7)
+
+Bring Launch Cake to teams that run their go-lives in ServiceNow, keeping the web app for the 3D cake and slices.
+
+- **Scoped app** (`x_launch_cake`) with tables for events, members, messages, shout-outs and review tasks; the host manages events from ServiceNow.
+- **Trigger from a release**: a launch event can be created from a Change Request or Release record, with the team pre-filled from the assignment group or project members.
+- **Review tickets as native tasks**: each slice's review becomes a task assigned to the member, and answers flow back into a retro report.
+- **Badges and kudos**: surface badges on the member's profile and post shout-outs to an Employee Center or Teams channel.
+- **Sync with the web app** over a REST API (Scripted REST in ServiceNow ↔ Launch Cake API), so the web app stays the place where the cake is cut and slices are opened.
+- **Packaging**: deliver as an update set or app repo, with an optional Store listing later.
 
 ---
 
