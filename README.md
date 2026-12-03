@@ -13,6 +13,7 @@ Celebrate a go-live by cutting a cake together, digitally.
 
 ```
 docs/SPEC.md          product spec: flows, roles, rewards, data model, architecture, roadmap
+docs/MVP_PLAN.md      backend & pages plan: stack, routes, API, database, milestones
 prototype/index.html  clickable single-page prototype (three.js); open it in a browser
 ```
 
