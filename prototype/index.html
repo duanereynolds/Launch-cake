@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launch Cake — prototype</title>
+<style>
+:root{
+  --bg:#fbf6ef; --ink:#2b1d16; --muted:#7b6a5f; --line:#eaddcf; --card:#fffdf9;
+  --accent:#e4572e; --accent2:#2e86ab; --good:#3a9d5d; --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;letter-spacing:.2px}
+header .tag{font-size:11px;background:#f3e6d8;color:var(--muted);padding:2px 8px;border-radius:99px}
+header .ev{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45vw}
+.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);height:calc(100% - 49px)}
+#stage{position:relative;background:radial-gradient(ellipse at 50% 30%,#fff 0%,#f6ebdf 70%);border-right:1px solid var(--line);min-height:300px}
+#canvasWrap{position:absolute;inset:0}
+#canvasWrap canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.overlay{position:absolute;left:0;right:0;bottom:0;padding:14px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;pointer-events:none}
+.overlay>*{pointer-events:auto}
+.count{background:rgba(255,253,249,.92);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px}
+.count b{font-size:16px;display:block}
+.hint{position:absolute;top:10px;left:0;right:0;text-align:center;font-size:12px;color:var(--muted);pointer-events:none}
+#panel{overflow:auto;padding:0 0 40px}
+nav.tabs{display:flex;gap:4px;padding:10px 12px;position:sticky;top:0;background:var(--bg);z-index:2;overflow-x:auto;border-bottom:1px solid var(--line)}
+nav.tabs button{border:0;background:transparent;padding:8px 12px;border-radius:99px;font:inherit;font-size:14px;color:var(--muted);cursor:pointer;white-space:nowrap}
+nav.tabs button.on{background:var(--ink);color:#fff}
+.pane{padding:16px}
+h2{font-size:17px;margin:4px 0 4px}
+p.sub{margin:0 0 14px;color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;font-weight:600;letter-spacing:.2px}
+input[type=text],input[type=email],input[type=number],input[type=datetime-local],select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+.row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.row>*{flex:1;min-width:120px}
+.btn{border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:10px;font:inherit;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:#cdb9a6}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.launch{background:var(--accent);color:#fff;border:0;font-weight:700;font-size:16px;padding:12px 18px;box-shadow:0 6px 16px rgba(228,87,46,.35)}
+.btn.small{padding:5px 10px;font-size:13px}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{border:0;background:transparent;padding:8px 14px;font:inherit;cursor:pointer}
+.seg button.on{background:var(--ink);color:#fff}
+.colors{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.colors label{margin:0 0 4px}
+input[type=color]{width:100%;height:38px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:3px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}
+.list li:last-child{border-bottom:0}
+.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px;flex:none}
+.grow{flex:1;min-width:0}
+.muted{color:var(--muted);font-size:13px}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.switch{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer}
+.switch input{width:18px;height:18px;accent-color:var(--accent)}
+.thumb{width:56px;height:56px;border-radius:10px;object-fit:cover;border:1px solid var(--line);background:#fff}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#f3e6d8;font-size:12px;color:var(--muted)}
+.checks li{border:0;padding:4px 0}
+.slices{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.slicebtn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px;text-align:left;cursor:pointer;font:inherit}
+.slicebtn:hover{border-color:var(--accent)}
+.note{font-size:12px;color:var(--muted);background:#f7efe5;border-radius:10px;padding:8px 10px;margin-top:10px}
+.progress{height:8px;background:#f0e3d4;border-radius:99px;overflow:hidden;margin-top:10px}
+.progress i{display:block;height:100%;width:0;background:var(--accent2);transition:width .3s}
+#modal{position:fixed;inset:0;background:rgba(43,29,22,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#modal.on{display:flex}
+#modal .box{background:var(--card);border-radius:18px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.slicehead{display:flex;gap:14px;align-items:center;margin-bottom:8px}
+.msg{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.msg .from{font-size:12px;color:var(--muted);margin-bottom:3px}
+.reward{border-left:4px solid var(--accent);padding:10px 12px;background:#fff;border-radius:10px;margin:10px 0}
+.reward.b{border-color:#8e6cc7}.reward.r{border-color:var(--accent2)}.reward.s{border-color:#e0a526}
+.code{font-family:ui-monospace,Menlo,monospace;background:#f7efe5;padding:4px 8px;border-radius:8px;font-size:14px;user-select:all}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;transition:transform .25s;z-index:30;max-width:90vw}
+#toast.on{transform:translateX(-50%) translateY(0)}
+@media (max-width:820px){
+  .layout{grid-template-columns:1fr;grid-template-rows:46vh auto;height:auto}
+  #stage{border-right:0;border-bottom:1px solid var(--line);height:46vh}
+  #panel{overflow:visible}
+  .colors{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎂 Launch Cake</h1><span class="tag">prototype</span>
+  <span class="ev" id="hdrEvent"></span>
+</header>
+<div class="layout">
+  <section id="stage">
+    <div id="canvasWrap"></div>
+    <div class="hint" id="stageHint">Drag to spin the cake</div>
+    <div class="overlay">
+      <div class="count" id="countdown"></div>
+      <button class="btn launch" id="stageLaunch">Cut the cake 🚀</button>
+    </div>
+  </section>
+  <section id="panel">
+    <nav class="tabs" id="tabs"></nav>
+    <div id="pane" class="pane"></div>
+  </section>
+</div>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+/* ============================== STATE ============================== */
+const KEY = 'launchcake.v1';
+const uid = () => Math.random().toString(36).slice(2, 9);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS = ['#e4572e','#2e86ab','#8e6cc7','#3a9d5d','#e0a526','#c2477a','#4b6b8a','#a0522d'];
+
+function defaultState() {
+  const d = new Date(Date.now() + 2 * 864e5); d.setHours(17, 0, 0, 0);
+  const pad = n => String(n).padStart(2, '0');
+  const local = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T17:00`;
+  const m = [
+    ['Ava Patel','ava@example.com'],['Ben Okafor','ben@example.com'],['Chloe Martin','chloe@example.com'],
+    ['Dev Singh','dev@example.com'],['Ella Brooks','ella@example.com'],['Finn Walsh','finn@example.com']
+  ].map(([name, email]) => ({ id: uid(), name, email }));
+  return {
+    tab: 'event',
+    event: { name: 'Project Phoenix Go-Live', date: local, host: m[0].name, desc: 'Celebrating the cut-over to the new platform. Thank you all!' },
+    members: m,
+    cake: { tiers: 2, frosting: '#f6c9d6', sponge: '#f1d39b', cream: '#fff4e2', piping: '#ffffff', topper: 'rocket', topText: '', logo: null, photo: null, prompt: '', useGLB: false },
+    rewards: {
+      voucher: { on: true, amount: 25, currency: 'GBP', kind: 'Voucher', provider: 'Gift card (demo)' },
+      badge: { on: true, title: 'Phoenix Launch Crew', color: '#e4572e', icon: '🚀' },
+      review: { on: true, prefix: 'REV', questions: 'What went well in this project?\nWhat should we change next time?\nWho deserves a special mention and why?' }
+    },
+    messages: [
+      { id: uid(), from: m[1].id, to: 'all', text: 'Months of late nights — we did it! 🎉' },
+      { id: uid(), from: m[0].id, to: m[3].id, text: 'Dev, the data migration was flawless. Thank you!' }
+    ],
+    shoutouts: [ { id: uid(), from: m[2].id, to: m[4].id, text: 'Ella kept the test cycle on track when everything was on fire.' } ],
+    launched: false,
+    slices: {}
+  };
+}
+function load() { try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch (e) {} return null; }
+let S = load() || defaultState();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage blocked or full: keep in memory */ } }
+
+const member = id => S.members.find(x => x.id === id);
+const nameOf = id => id === 'all' ? 'Everyone' : (member(id)?.name || 'Someone');
+const initials = n => (n || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+const colorOf = i => COLORS[i % COLORS.length];
+const money = (a, c) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: c }).format(a); } catch (e) { return c + ' ' + a; } };
+
+function ensureSlices() {
+  S.members.forEach((m, i) => {
+    if (!S.slices[m.id]) {
+      const r = () => Math.random().toString(36).slice(2, 6).toUpperCase();
+      S.slices[m.id] = { voucher: `LC-${r()}-${r()}`, ticket: '', answers: [], submitted: false };
+    }
+    S.slices[m.id].ticket = `${S.rewards.review.prefix || 'REV'}-${String(i + 1).padStart(4, '0')}`;
+  });
+}
+
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), 2600); }
+
+/* ============================== IMAGES ============================== */
+function fileToDataURL(file, max = 512) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/png'));
+      };
+      img.onerror = rej; img.src = fr.result;
+    };
+    fr.onerror = rej; fr.readAsDataURL(file);
+  });
+}
+const imgCache = {};
+function loadImg(src) {
+  if (!src) return Promise.resolve(null);
+  if (!imgCache[src]) imgCache[src] = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  return imgCache[src];
+}
+
+/* ============================== 3D ============================== */
+const wrap = document.getElementById('canvasWrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.localClippingEnabled = true;
+renderer.outputEncoding = THREE.sRGBEncoding;
+wrap.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
+camera.position.set(0, 4.2, 7.6); camera.lookAt(0, 1.0, 0);
+scene.add(new THREE.HemisphereLight(0xfff6ee, 0x8a6f5a, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(3, 7, 5); scene.add(sun);
+const world = new THREE.Group(); scene.add(world);
+const plate = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.55, 0.12, 72), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.05 }));
+plate.position.y = 0.06; world.add(plate);
+const cakeG = new THREE.Group(); world.add(cakeG);
+const topperG = new THREE.Group(); world.add(topperG);
+const BASE = 0.12;
+const TIERS = [{ r: 1.6, h: 0.8 }, { r: 1.15, h: 0.7 }, { r: 0.75, h: 0.6 }];
+let glbModel = null, buildToken = 0, flameMesh = null, topY = 1;
+
+function canvasTex(c) { const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; }
+function fitDraw(ctx, img, cx, cy, box) {
+  const s = Math.min(box / img.width, box / img.height);
+  ctx.drawImage(img, cx - img.width * s / 2, cy - img.height * s / 2, img.width * s, img.height * s);
+}
+function sideTexture(tier, logo, photo) {
+  const H = 256, W = Math.min(4096, Math.round(H * (2 * Math.PI * tier.r) / tier.h));
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = S.cake.frosting; x.fillRect(0, 0, W, H);
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,.18)'); g.addColorStop(1, 'rgba(0,0,0,.08)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = S.cake.piping; x.globalAlpha = .9; x.fillRect(0, H * 0.84, W, H * 0.06); x.globalAlpha = 1;
+  const imgs = [logo, photo].filter(Boolean);
+  const n = Math.max(3, Math.floor(W / (H * 1.5)));
+  for (let i = 0; i < n; i++) {
+    const cx = (i + 0.5) * W / n, cy = H * 0.44;
+    if (imgs.length) {
+      x.save(); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.arc(cx, cy, H * 0.36, 0, Math.PI * 2); x.fill(); x.restore();
+      fitDraw(x, imgs[i % imgs.length], cx, cy, H * 0.56);
+    } else {
+      x.fillStyle = S.cake.piping; x.font = `700 ${H * 0.16}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(i % 2 ? '★' : (S.event.name || 'Launch').slice(0, 22), cx, cy);
+    }
+  }
+  return canvasTex(c);
+}
+function topTexture(logo) {
+  const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
+  x.fillStyle = S.cake.frosting; x.fillRect(0, 0, N, N);
+  // compensate for CylinderGeometry cap UVs so artwork reads correctly from above
+  x.setTransform(0, -1, 1, 0, 0, N);
+  x.strokeStyle = S.cake.piping; x.lineWidth = 10; x.setLineDash([2, 26]); x.lineCap = 'round';
+  x.beginPath(); x.arc(N / 2, N / 2, N * 0.42, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
+  if (logo) {
+    x.save(); x.beginPath(); x.arc(N / 2, N / 2, N * 0.3, 0, Math.PI * 2); x.fillStyle = 'rgba(255,255,255,.7)'; x.fill(); x.clip();
+    fitDraw(x, logo, N / 2, N / 2, N * 0.48); x.restore();
+  } else {
+    const t = S.cake.topText || S.event.name || 'Launch!';
+    x.fillStyle = S.cake.piping; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 ${N * 0.075}px system-ui, sans-serif`;
+    const words = t.split(/\s+/), lines = []; let cur = '';
+    words.forEach(w => { const tryL = cur ? cur + ' ' + w : w; if (x.measureText(tryL).width > N * 0.6 && cur) { lines.push(cur); cur = w; } else cur = tryL; });
+    if (cur) lines.push(cur);
+    lines.slice(0, 4).forEach((l, i, a) => x.fillText(l, N / 2, N / 2 + (i - (a.length - 1) / 2) * N * 0.09));
+  }
+  return canvasTex(c);
+}
+function cutTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = S.cake.sponge; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 600; i++) { x.fillStyle = `rgba(120,80,30,${Math.random() * .12})`; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  x.fillStyle = S.cake.cream; [0.34, 0.66].forEach(y => x.fillRect(0, y * 256 - 9, 256, 18));
+  x.fillStyle = S.cake.frosting; x.fillRect(0, 0, 256, 16); x.fillRect(240, 0, 16, 256);
+  return canvasTex(c);
+}
+
+function disposeGroup(g) {
+  g.traverse(o => { if (o.isMesh) { o.geometry?.dispose?.(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.map?.dispose?.(); m.dispose?.(); }); } });
+  while (g.children.length) g.remove(g.children[0]);
+}
+
+async function rebuildCake() {
+  const token = ++buildToken;
+  const [logo, photo] = await Promise.all([loadImg(S.cake.logo), loadImg(S.cake.photo)]);
+  if (token !== buildToken) return;
+  disposeGroup(cakeG); disposeGroup(topperG); flameMesh = null;
+  const n = Math.max(1, S.members.length || 8);
+  const step = Math.PI * 2 / n;
+
+  if (S.cake.useGLB && glbModel) {
+    buildGLBSlices(n, step);
+  } else {
+    const tiers = TIERS.slice(0, S.cake.tiers);
+    const sideTex = tiers.map(t => sideTexture(t, logo, photo));
+    const topTex = topTexture(logo);
+    const cutTex = cutTexture();
+    const frostMat = new THREE.MeshStandardMaterial({ color: S.cake.frosting, roughness: 0.6 });
+    const spongeMat = new THREE.MeshStandardMaterial({ color: S.cake.sponge, roughness: 0.9 });
+    const cutMat = new THREE.MeshStandardMaterial({ map: cutTex, roughness: 0.9, side: THREE.DoubleSide });
+    const pipeMat = new THREE.MeshStandardMaterial({ color: S.cake.piping, roughness: 0.4 });
+    const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.55 });
+    const pipeGeo = new THREE.SphereGeometry(0.065, 12, 8);
+    for (let i = 0; i < n; i++) {
+      const start = i * step, sg = new THREE.Group();
+      sg.userData = { sliceIndex: i, mid: start + step / 2 };
+      let y = BASE;
+      tiers.forEach((t, ti) => {
+        const segs = Math.max(6, Math.ceil(72 * step / (Math.PI * 2)));
+        const geo = new THREE.CylinderGeometry(t.r, t.r, t.h, segs, 1, false, start, step);
+        const tex = sideTex[ti].clone(); tex.needsUpdate = true;
+        tex.repeat.set(step / (Math.PI * 2), 1); tex.offset.set(start / (Math.PI * 2), 0);
+        const sideMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
+        const isTop = ti === tiers.length - 1;
+        const mesh = new THREE.Mesh(geo, [sideMat, isTop ? topMat : frostMat, spongeMat]);
+        mesh.position.y = y + t.h / 2; sg.add(mesh);
+        if (n > 1) [start, start + step].forEach(a => {
+          const pg = new THREE.PlaneGeometry(t.r, t.h); pg.translate(t.r / 2, 0, 0);
+          const pm = new THREE.Mesh(pg, cutMat); pm.rotation.y = a - Math.PI / 2; pm.position.y = y + t.h / 2; sg.add(pm);
+        });
+        const cnt = Math.max(1, Math.round(step * t.r / 0.17));
+        for (let k = 0; k < cnt; k++) {
+          const a = start + (k + 0.5) * step / cnt;
+          [y + t.h, y + 0.05].forEach((py, j) => {
+            const s = new THREE.Mesh(pipeGeo, pipeMat);
+            const rr = t.r - (j ? -0.01 : 0.05);
+            s.position.set(rr * Math.sin(a), py, rr * Math.cos(a)); sg.add(s);
+          });
+        }
+        y += t.h;
+      });
+      topY = y;
+      cakeG.add(sg);
+    }
+    buildTopper(tiers[tiers.length - 1]);
+  }
+  applySlicePositions(S.launched ? 1 : 0);
+  if (S.launched) topperG.visible = false;
+}
+
+function buildTopper(top) {
+  topperG.visible = true; topperG.position.set(0, topY, 0); topperG.scale.setScalar(1);
+  if (S.cake.topper === 'rocket') {
+    const r = new THREE.Group();
+    const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.2 });
+    const red = new THREE.MeshStandardMaterial({ color: 0xe4572e, roughness: 0.4 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.55, 24), white); body.position.y = 0.42; r.add(body);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.26, 24), red); nose.position.y = 0.82; r.add(nose);
+    const win = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), new THREE.MeshStandardMaterial({ color: 0x2e86ab, metalness: .5, roughness: .2 }));
+    win.position.set(0, 0.52, 0.12); r.add(win);
+    for (let k = 0; k < 3; k++) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.2, 0.14), red);
+      const a = k * Math.PI * 2 / 3; f.position.set(0.15 * Math.sin(a), 0.2, 0.15 * Math.cos(a)); f.rotation.y = a; r.add(f);
+    }
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.35, 16), new THREE.MeshBasicMaterial({ color: 0xffa62b }));
+    flame.rotation.x = Math.PI; flame.position.y = -0.04; flame.visible = false; r.add(flame); flameMesh = flame;
+    r.position.z = -top.r * 0.35; r.position.y = 0.0;
+    // stand
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.2, 8), white); stick.position.set(0, 0.07, -top.r * 0.35); topperG.add(stick);
+    r.position.y = 0.05; topperG.add(r);
+  } else if (S.cake.topper === 'candles') {
+    const cols = [0xe4572e, 0x2e86ab, 0x8e6cc7, 0x3a9d5d, 0xe0a526];
+    for (let k = 0; k < 5; k++) {
+      const a = k * Math.PI * 2 / 5, rr = top.r * 0.55;
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.36, 12), new THREE.MeshStandardMaterial({ color: cols[k] }));
+      c.position.set(rr * Math.sin(a), 0.18, rr * Math.cos(a)); topperG.add(c);
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc04d }));
+      fl.scale.y = 1.6; fl.position.set(rr * Math.sin(a), 0.42, rr * Math.cos(a)); topperG.add(fl);
+    }
+  }
+}
+
+function buildGLBSlices(n, step) {
+  const box = new THREE.Box3().setFromObject(glbModel), size = new THREE.Vector3(), ctr = new THREE.Vector3();
+  box.getSize(size); box.getCenter(ctr);
+  const scale = Math.min(2.0 / size.y, 3.2 / Math.max(size.x, size.z));
+  for (let i = 0; i < n; i++) {
+    const start = i * step, end = start + step, sg = new THREE.Group();
+    sg.userData = { sliceIndex: i, mid: start + step / 2, planes: [], local: [] };
+    const m = glbModel.clone(true);
+    m.scale.setScalar(scale);
+    m.position.set(-ctr.x * scale, -box.min.y * scale + BASE, -ctr.z * scale);
+    if (n > 1) {
+      sg.userData.local = [
+        new THREE.Plane(new THREE.Vector3(Math.cos(start), 0, -Math.sin(start)), 0),
+        new THREE.Plane(new THREE.Vector3(-Math.cos(end), 0, Math.sin(end)), 0)
+      ];
+      sg.userData.planes = sg.userData.local.map(p => p.clone());
+    }
+    m.traverse(o => {
+      if (o.isMesh) {
+        o.material = (Array.isArray(o.material) ? o.material : [o.material]).map(mt => {
+          const c = mt.clone(); c.clippingPlanes = sg.userData.planes; c.side = THREE.DoubleSide; return c;
+        });
+        if (o.material.length === 1) o.material = o.material[0];
+      }
+    });
+    sg.add(m); cakeG.add(sg);
+  }
+  topY = BASE + 2.0; topperG.visible = false;
+}
+
+const ease = t => t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3);
+function applySlicePositions(p) {
+  const n = cakeG.children.length, d = n > 1 ? 0.85 : 0;
+  cakeG.children.forEach(sg => {
+    const a = sg.userData.mid;
+    sg.position.set(Math.sin(a) * d * p, 0, Math.cos(a) * d * p);
+  });
+}
+
+// confetti
+const CONF = 320;
+const confGeo = new THREE.BufferGeometry();
+const confPos = new Float32Array(CONF * 3), confCol = new Float32Array(CONF * 3), confVel = new Float32Array(CONF * 3);
+confGeo.setAttribute('position', new THREE.BufferAttribute(confPos, 3));
+confGeo.setAttribute('color', new THREE.BufferAttribute(confCol, 3));
+const confetti = new THREE.Points(confGeo, new THREE.PointsMaterial({ size: 0.09, vertexColors: true }));
+confetti.visible = false; scene.add(confetti);
+function burst() {
+  const pal = COLORS.map(c => new THREE.Color(c));
+  for (let i = 0; i < CONF; i++) {
+    confPos.set([0, topY + 0.3, 0], i * 3);
+    const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * 3.5;
+    confVel.set([Math.cos(a) * s * 0.6, 3 + Math.random() * 4, Math.sin(a) * s * 0.6], i * 3);
+    const c = pal[i % pal.length]; confCol.set([c.r, c.g, c.b], i * 3);
+  }
+  confGeo.attributes.color.needsUpdate = true; confetti.visible = true;
+}
+
+let anim = null, last = performance.now(), dragging = false, idle = 0;
+function launchAnimation() { anim = { start: performance.now(), burst: false }; flameMesh && (flameMesh.visible = true); }
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  idle += dt; if (!dragging && idle > 1.5) world.rotation.y += dt * 0.25;
+  if (anim) {
+    const t = (now - anim.start) / 1000;
+    if (S.cake.topper === 'rocket') {
+      topperG.position.y = topY + (t > 0.3 ? 3 * Math.pow(t - 0.3, 2) : Math.sin(t * 60) * 0.01);
+      if (flameMesh) flameMesh.scale.y = 1 + Math.sin(t * 40) * 0.25;
+      if (t > 2.6) topperG.visible = false;
+    } else topperG.scale.setScalar(Math.max(0.001, 1 - t * 1.5));
+    if (t > 0.5 && !anim.burst) { anim.burst = true; burst(); }
+    applySlicePositions(ease((t - 0.7) / 1.3));
+    if (t > 2.6) { anim = null; topperG.visible = false; applySlicePositions(1); }
+  }
+  if (confetti.visible) {
+    let alive = false;
+    for (let i = 0; i < CONF; i++) {
+      const k = i * 3; confVel[k + 1] -= 6 * dt;
+      confPos[k] += confVel[k] * dt; confPos[k + 1] += confVel[k + 1] * dt; confPos[k + 2] += confVel[k + 2] * dt;
+      if (confPos[k + 1] > -1) alive = true;
+    }
+    confGeo.attributes.position.needsUpdate = true; if (!alive) confetti.visible = false;
+  }
+  world.updateMatrixWorld(true);
+  cakeG.children.forEach(sg => { const u = sg.userData; if (u.local && u.local.length) u.local.forEach((p, j) => u.planes[j].copy(p).applyMatrix4(sg.matrixWorld)); });
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+function resize() {
+  const w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.position.set(0, 4.2, w / h < 0.9 ? 10 : 7.6); camera.lookAt(0, 1.0, 0); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(wrap); resize();
+requestAnimationFrame(frame);
+
+// drag + click
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let downX = 0, downY = 0, lastX = 0;
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => { dragging = true; downX = lastX = e.clientX; downY = e.clientY; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
+cv.addEventListener('pointermove', e => { if (!dragging) return; world.rotation.y += (e.clientX - lastX) * 0.008; lastX = e.clientX; idle = 0; });
+cv.addEventListener('pointerup', e => {
+  dragging = false; idle = 0; cv.style.cursor = 'grab';
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+  const r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(cakeG.children, true)[0];
+  if (!hit) return;
+  let o = hit.object; while (o && o.userData.sliceIndex === undefined) o = o.parent;
+  if (!o) return;
+  if (!S.launched) return toast('Slices are handed out at launch — cut the cake first!');
+  const m = S.members[o.userData.sliceIndex]; if (m) openSlice(m.id);
+});
+
+/* ============================== UI ============================== */
+const TABS = [['event','Event'],['team','Team'],['cake','Cake'],['rewards','Rewards'],['messages','Messages'],['launch','Launch']];
+function renderTabs() {
+  document.getElementById('tabs').innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}${k==='messages'?` <span class="pill">${S.messages.length + S.shoutouts.length}</span>`:''}${k==='team'?` <span class="pill">${S.members.length}</span>`:''}</button>`).join('');
+}
+document.getElementById('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; save(); render(); });
+
+function memberOptions(sel, includeAll) {
+  return (includeAll ? `<option value="all"${sel==='all'?' selected':''}>Everyone</option>` : '') +
+    S.members.map(m => `<option value="${m.id}"${sel===m.id?' selected':''}>${esc(m.name)}</option>`).join('');
+}
+
+const views = {
+  event: () => `
+    <h2>Event</h2><p class="sub">The big moment you're celebrating.</p>
+    <div class="card">
+      <label>Event name</label><input type="text" data-bind="event.name" value="${esc(S.event.name)}">
+      <div class="row"><div><label>Launch date & time</label><input type="datetime-local" data-bind="event.date" value="${esc(S.event.date)}"></div>
+      <div><label>Host</label><input type="text" data-bind="event.host" value="${esc(S.event.host)}"></div></div>
+      <label>Description</label><textarea data-bind="event.desc">${esc(S.event.desc)}</textarea>
+    </div>
+    <button class="btn primary" data-go="team">Next: register the team →</button>`,
+
+  team: () => `
+    <h2>Team</h2><p class="sub">Everyone here gets a slice. ${S.members.length} registered → the cake is cut into ${Math.max(1,S.members.length)} slices.</p>
+    <div class="card">
+      <ul class="list">${S.members.map((m, i) => `
+        <li><div class="avatar" style="background:${colorOf(i)}">${esc(initials(m.name))}</div>
+        <div class="grow"><div class="ell"><b>${esc(m.name)}</b></div><div class="muted ell">${esc(m.email)}</div></div>
+        <span class="pill">slice ${i + 1}</span>
+        <button class="btn small ghost" data-act="delMember" data-id="${m.id}" aria-label="Remove">✕</button></li>`).join('') || '<li class="muted">No one yet.</li>'}</ul>
+    </div>
+    <div class="card">
+      <div class="row"><div><label>Name</label><input type="text" id="mName" placeholder="Jordan Lee"></div>
+      <div><label>Email</label><input type="email" id="mEmail" placeholder="jordan@company.com"></div></div>
+      <div style="margin-top:10px"><button class="btn primary" data-act="addMember">Add member</button></div>
+      <label style="margin-top:16px">Or paste a list (Name, email — one per line)</label>
+      <textarea id="mBulk" placeholder="Sam Fox, sam@company.com&#10;Priya Shah, priya@company.com"></textarea>
+      <div style="margin-top:8px"><button class="btn" data-act="bulkMembers">Add all</button></div>
+    </div>`,
+
+  cake: () => `
+    <h2>Cake</h2><p class="sub">Design it, or generate one with Meshy. Logos and photos are wrapped onto the cake.</p>
+    <div class="card">
+      <div class="row" style="align-items:center">
+        <div><label>Tiers</label><div class="seg">${[1,2,3].map(n => `<button data-act="tiers" data-n="${n}" class="${S.cake.tiers===n?'on':''}">${n}</button>`).join('')}</div></div>
+        <div><label>Topper</label><div class="seg">${[['rocket','🚀 Rocket'],['candles','🕯 Candles'],['none','None']].map(([k,l]) => `<button data-act="topper" data-k="${k}" class="${S.cake.topper===k?'on':''}">${l}</button>`).join('')}</div></div>
+      </div>
+      <div class="colors" style="margin-top:12px">
+        ${[['frosting','Frosting'],['piping','Piping'],['sponge','Sponge'],['cream','Cream filling']].map(([k,l]) => `<div><label>${l}</label><input type="color" data-bind="cake.${k}" data-rebuild value="${S.cake[k]}"></div>`).join('')}
+      </div>
+      <label>Text on top (shown when there's no logo)</label><input type="text" data-bind="cake.topText" data-rebuild placeholder="${esc(S.event.name)}" value="${esc(S.cake.topText)}">
+    </div>
+    <div class="card">
+      <b>Logo & pictures</b>
+      <div class="row" style="margin-top:8px">
+        ${[['logo','Logo (top + sides)'],['photo','Team photo / picture (sides)']].map(([k,l]) => `
+        <div><label>${l}</label><div class="row" style="align-items:center;flex-wrap:nowrap">
+          ${S.cake[k] ? `<img class="thumb" src="${S.cake[k]}" alt="">` : `<div class="thumb" style="display:grid;place-items:center;color:#cbb">+</div>`}
+          <div style="min-width:0"><input type="file" accept="image/*" data-upload="${k}" style="font-size:12px;max-width:100%">
+          ${S.cake[k] ? `<button class="btn small ghost" data-act="clearImg" data-k="${k}">Remove</button>` : ''}</div>
+        </div></div>`).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <b>✨ Generate with Meshy</b>
+      <p class="muted" style="margin:6px 0 0">Describe your dream cake. In the full app this calls Meshy Text-to-3D (preview → refine) from the server and returns a 3D model that is sliced for each member.</p>
+      <label>Prompt</label><textarea id="meshyPrompt" placeholder="A three-tier blue and gold cake with a rocket on top, star sprinkles, glossy icing">${esc(S.cake.prompt)}</textarea>
+      <div class="row" style="margin-top:8px"><button class="btn primary" data-act="meshy">Generate (simulated)</button>
+      <label class="btn" style="margin:0;text-align:center;font-size:15px;color:var(--ink);font-weight:400">Load a Meshy .glb<input type="file" accept=".glb,.gltf,model/gltf-binary" data-glb hidden></label></div>
+      <div id="meshyProg"></div>
+      ${glbModel ? `<div class="note">Using your 3D model — sliced into ${Math.max(1,S.members.length)} wedges with clipping planes. <button class="btn small" data-act="useBuiltIn">${S.cake.useGLB ? 'Switch to built-in cake' : 'Use the 3D model'}</button></div>` : ''}
+      <div class="note">Prototype: no Meshy API key is connected, so “Generate” reads colours, tiers and topper from your prompt and restyles the built-in cake. You can make a model on meshy.ai, download the .glb and load it here to see it sliced.</div>
+    </div>`,
+
+  rewards: () => { const R = S.rewards; return `
+    <h2>Rewards</h2><p class="sub">Every slice comes with these. Pick one or more.</p>
+    <div class="card">
+      <label class="switch" style="margin:0;color:var(--ink);font-size:15px"><input type="checkbox" data-bind="rewards.voucher.on" ${R.voucher.on?'checked':''}> 💷 Voucher or credit</label>
+      <div class="row"><div><label>Type</label><select data-bind="rewards.voucher.kind">${['Voucher','Credit'].map(k=>`<option${R.voucher.kind===k?' selected':''}>${k}</option>`).join('')}</select></div>
+      <div><label>Amount</label><input type="number" min="0" data-bind="rewards.voucher.amount" value="${esc(R.voucher.amount)}"></div>
+      <div><label>Currency</label><select data-bind="rewards.voucher.currency">${['GBP','USD','EUR','ZAR'].map(k=>`<option${R.voucher.currency===k?' selected':''}>${k}</option>`).join('')}</select></div></div>
+      <label>Provider / note</label><input type="text" data-bind="rewards.voucher.provider" value="${esc(R.voucher.provider)}">
+    </div>
+    <div class="card">
+      <label class="switch" style="margin:0;color:var(--ink);font-size:15px"><input type="checkbox" data-bind="rewards.badge.on" ${R.badge.on?'checked':''}> 🏅 Badge (in-app, GitHub, Teams)</label>
+      <div class="row"><div style="flex:3"><label>Badge title</label><input type="text" data-bind="rewards.badge.title" data-redraw value="${esc(R.badge.title)}"></div>
+      <div><label>Icon</label><input type="text" maxlength="4" data-bind="rewards.badge.icon" data-redraw value="${esc(R.badge.icon)}"></div>
+      <div><label>Colour</label><input type="color" data-bind="rewards.badge.color" data-redraw value="${esc(R.badge.color)}"></div></div>
+      <div id="badgePreview" style="margin-top:12px">${badgeSVG()}</div>
+    </div>
+    <div class="card">
+      <label class="switch" style="margin:0;color:var(--ink);font-size:15px"><input type="checkbox" data-bind="rewards.review.on" ${R.review.on?'checked':''}> 📝 Review ticket</label>
+      <div class="row"><div><label>Ticket prefix</label><input type="text" data-bind="rewards.review.prefix" value="${esc(R.review.prefix)}"></div></div>
+      <label>Review questions (one per line)</label><textarea data-bind="rewards.review.questions" style="min-height:96px">${esc(R.review.questions)}</textarea>
+    </div>
+    <div class="card">
+      <b>🌟 Shout-outs</b><p class="muted" style="margin:4px 0 0">Call out a teammate — it lands on their slice.</p>
+      <div class="row"><div><label>From</label><select id="soFrom">${memberOptions(S.members[0]?.id)}</select></div>
+      <div><label>To</label><select id="soTo">${memberOptions(S.members[1]?.id)}</select></div></div>
+      <label>Why they deserve it</label><input type="text" id="soText" placeholder="Saved the cut-over at 2am…">
+      <div style="margin-top:8px"><button class="btn primary" data-act="addShout">Add shout-out</button></div>
+      <ul class="list" style="margin-top:8px">${S.shoutouts.map(s => `<li><div class="grow">🌟 <b>${esc(nameOf(s.to))}</b> <span class="muted">from ${esc(nameOf(s.from))}</span><div>${esc(s.text)}</div></div><button class="btn small ghost" data-act="delShout" data-id="${s.id}">✕</button></li>`).join('')}</ul>
+    </div>`; },
+
+  messages: () => `
+    <h2>Messages</h2><p class="sub">Add messages before or during the launch. Each one is attached to the recipient's slice; "Everyone" goes on every slice.</p>
+    <div class="card">
+      <div class="row"><div><label>Posting as</label><select id="msgFrom">${memberOptions(S.members[0]?.id)}</select></div>
+      <div><label>To</label><select id="msgTo">${memberOptions('all', true)}</select></div></div>
+      <label>Message</label><textarea id="msgText" placeholder="Couldn't have done it without you…"></textarea>
+      <div style="margin-top:8px"><button class="btn primary" data-act="addMsg">Add to the cake</button></div>
+    </div>
+    <div class="card"><ul class="list">${S.messages.map(m => `
+      <li><div class="grow"><div class="muted">${esc(nameOf(m.from))} → <b>${esc(nameOf(m.to))}</b></div><div>${esc(m.text)}</div></div>
+      <button class="btn small ghost" data-act="delMsg" data-id="${m.id}">✕</button></li>`).join('') || '<li class="muted">No messages yet.</li>'}</ul></div>`,
+
+  launch: () => {
+    const R = S.rewards, rw = [R.voucher.on && `${money(R.voucher.amount, R.voucher.currency)} ${R.voucher.kind.toLowerCase()}`, R.badge.on && 'badge', R.review.on && 'review ticket'].filter(Boolean);
+    const ok = (b, t) => `<li>${b ? '✅' : '⚪️'} ${t}</li>`;
+    return `
+    <h2>Launch</h2><p class="sub">${esc(S.event.name)} · ${fmtDate(S.event.date)}</p>
+    <div class="card"><ul class="list checks">
+      ${ok(S.event.name, 'Event details')}
+      ${ok(S.members.length, `${S.members.length} team members → ${S.members.length} slices`)}
+      ${ok(S.cake.logo || S.cake.photo || (S.cake.useGLB && glbModel), 'Cake personalised with logo / pictures / 3D model')}
+      ${ok(rw.length, rw.length ? 'Each slice includes: ' + rw.join(' + ') : 'No rewards selected')}
+      ${ok(S.messages.length, `${S.messages.length} messages, ${S.shoutouts.length} shout-outs`)}
+    </ul>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+      ${S.launched ? `<button class="btn" data-act="unlaunch">Put the cake back together</button>` : `<button class="btn launch" data-act="launch" ${S.members.length?'':'disabled'}>Cut the cake 🚀</button>`}
+    </div></div>
+    ${S.launched ? `<div class="card"><b>Slices handed out</b><p class="muted" style="margin:4px 0 10px">Tap a slice (here or on the cake) to see what that person receives.</p>
+      <div class="slices">${S.members.map((m, i) => `<button class="slicebtn" data-act="openSlice" data-id="${m.id}">
+        ${sliceIcon(i, 34)}<div class="ell"><b>${esc(m.name)}</b></div><div class="muted">Slice ${i + 1}${S.slices[m.id]?.submitted ? ' · review ✓' : ''}</div></button>`).join('')}</div></div>` : ''}
+    <div class="card"><button class="btn small ghost" data-act="resetAll">Reset demo data</button></div>`;
+  }
+};
+
+function fmtDate(v) { if (!v) return 'date not set'; const d = new Date(v); return isNaN(d) ? v : d.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+
+function render() {
+  renderTabs();
+  document.getElementById('pane').innerHTML = views[S.tab]();
+  document.getElementById('hdrEvent').textContent = S.event.name;
+  const sl = document.getElementById('stageLaunch');
+  sl.textContent = S.launched ? 'My slice 🍰' : 'Cut the cake 🚀';
+  document.getElementById('stageHint').textContent = S.launched ? 'Tap a slice to open it · drag to spin' : 'Drag to spin the cake';
+}
+
+function setPath(path, val) { const ks = path.split('.'); let o = S; ks.slice(0, -1).forEach(k => o = o[k]); o[ks.at(-1)] = val; }
+document.getElementById('pane').addEventListener('input', e => {
+  const el = e.target, b = el.dataset.bind; if (!b) return;
+  let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
+  setPath(b, v); save();
+  if (b === 'event.name') { document.getElementById('hdrEvent').textContent = v; }
+  if (el.hasAttribute('data-rebuild') || b === 'event.name') debounceRebuild();
+  if (el.hasAttribute('data-redraw')) document.getElementById('badgePreview').innerHTML = badgeSVG();
+});
+let rbT; function debounceRebuild() { clearTimeout(rbT); rbT = setTimeout(rebuildCake, 150); }
+
+document.getElementById('pane').addEventListener('change', async e => {
+  const el = e.target;
+  if (el.dataset.upload) {
+    const f = el.files[0]; if (!f) return;
+    try { S.cake[el.dataset.upload] = await fileToDataURL(f); save(); render(); rebuildCake(); } catch (err) { toast('Could not read that image'); }
+  }
+  if (el.hasAttribute('data-glb')) {
+    const f = el.files[0]; if (!f) return;
+    const url = URL.createObjectURL(f);
+    new THREE.GLTFLoader().load(url, g => { glbModel = g.scene; S.cake.useGLB = true; save(); render(); rebuildCake(); toast('3D model loaded and sliced'); URL.revokeObjectURL(url); },
+      undefined, () => toast('Could not load that model — try a .glb file'));
+  }
+});
+
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]'); if (go) { S.tab = go.dataset.go; save(); render(); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, id = b.dataset.id;
+  const acts = {
+    addMember() {
+      const n = document.getElementById('mName').value.trim(), em = document.getElementById('mEmail').value.trim();
+      if (!n) return toast('Add a name');
+      S.members.push({ id: uid(), name: n, email: em }); afterTeam();
+    },
+    bulkMembers() {
+      const lines = document.getElementById('mBulk').value.split('\n').map(l => l.trim()).filter(Boolean);
+      lines.forEach(l => { const [n, em] = l.split(/[,;\t]/).map(s => (s || '').trim()); if (n) S.members.push({ id: uid(), name: n, email: em || '' }); });
+      if (lines.length) { afterTeam(); toast(`Added ${lines.length}`); }
+    },
+    delMember() { S.members = S.members.filter(m => m.id !== id); delete S.slices[id]; afterTeam(); },
+    tiers() { S.cake.tiers = Number(b.dataset.n); save(); render(); rebuildCake(); },
+    topper() { S.cake.topper = b.dataset.k; save(); render(); rebuildCake(); },
+    clearImg() { S.cake[b.dataset.k] = null; save(); render(); rebuildCake(); },
+    meshy() { simulateMeshy(); },
+    useBuiltIn() { S.cake.useGLB = !S.cake.useGLB; save(); render(); rebuildCake(); },
+    addShout() {
+      const t = document.getElementById('soText').value.trim(), f = document.getElementById('soFrom').value, to = document.getElementById('soTo').value;
+      if (!t || !f || !to) return toast('Pick people and write a shout-out');
+      if (f === to) return toast('Shout-outs go to someone else 🙂');
+      S.shoutouts.push({ id: uid(), from: f, to, text: t }); save(); render();
+    },
+    delShout() { S.shoutouts = S.shoutouts.filter(s => s.id !== id); save(); render(); },
+    addMsg() {
+      const t = document.getElementById('msgText').value.trim(); if (!t) return toast('Write a message first');
+      S.messages.push({ id: uid(), from: document.getElementById('msgFrom').value, to: document.getElementById('msgTo').value, text: t });
+      save(); render(); toast(S.launched ? 'Added — it’s on their slice now' : 'Added to the cake');
+    },
+    delMsg() { S.messages = S.messages.filter(m => m.id !== id); save(); render(); },
+    launch() { doLaunch(); },
+    unlaunch() { S.launched = false; save(); render(); rebuildCake(); },
+    openSlice() { openSlice(id); },
+    resetAll() { if (confirmInline(b)) { S = defaultState(); glbModel = null; save(); render(); rebuildCake(); } },
+    closeModal() { closeModal(); },
+    dlBadge() { download(`${slug(S.rewards.badge.title)}.svg`, new Blob([badgeSVG(member(id)?.name)], { type: 'image/svg+xml' })); },
+    dlBadgePng() { badgePNG(member(id)?.name).then(bl => download(`${slug(S.rewards.badge.title)}.png`, bl)); },
+    copyMd() { copy(`![${S.rewards.badge.title}](./badges/${slug(S.rewards.badge.title)}.svg)`); },
+    copyCode() { copy(S.slices[id].voucher); },
+    submitReview() {
+      const qs = reviewQs(), answers = qs.map((_, i) => (document.getElementById('rq' + i)?.value || '').trim());
+      if (answers.some(x => !x)) return toast('Answer each question');
+      Object.assign(S.slices[id], { answers, submitted: true }); save(); openSlice(id); render(); toast('Review submitted — thank you!');
+    }
+  };
+  acts[a]?.();
+});
+function confirmInline(b) { if (b.dataset.armed) return true; b.dataset.armed = 1; b.textContent = 'Tap again to reset everything'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Reset demo data'; }, 3000); return false; }
+function afterTeam() { if (S.launched) ensureSlices(); save(); render(); rebuildCake(); }
+document.getElementById('stageLaunch').addEventListener('click', () => {
+  if (!S.launched) return doLaunch();
+  S.tab = 'launch'; save(); render();
+  if (S.members[0]) openSlice(S.members[0].id);
+});
+document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+function doLaunch() {
+  if (!S.members.length) return toast('Register the team first');
+  ensureSlices(); S.launched = true; S.tab = 'launch'; save(); render();
+  rebuildCake().then(() => { if (!(S.cake.useGLB && glbModel)) { topperG.visible = true; topperG.position.y = topY; topperG.scale.setScalar(1); } applySlicePositions(0); launchAnimation(); });
+  toast('🎉 Cake is cut! Everyone has a slice.');
+}
+
+/* ---------- Meshy (simulated) ---------- */
+function simulateMeshy() {
+  const p = document.getElementById('meshyPrompt').value.trim();
+  if (!p) return toast('Describe your cake first');
+  S.cake.prompt = p; save();
+  const box = document.getElementById('meshyProg');
+  box.innerHTML = `<div class="muted" id="mpTxt" style="margin-top:10px">Creating preview mesh…</div><div class="progress"><i id="mpBar"></i></div>`;
+  const steps = [['Creating preview mesh…', 35], ['Refining textures…', 75], ['Slicing for the team…', 100]];
+  steps.forEach(([t, w], i) => setTimeout(() => { const T = document.getElementById('mpTxt'), B = document.getElementById('mpBar'); if (T) T.textContent = t; if (B) B.style.width = w + '%'; }, 700 * (i + 1)));
+  setTimeout(() => {
+    const l = p.toLowerCase();
+    const pal = { pink: '#f6c9d6', blue: '#a9cbe8', navy: '#2f4a7a', gold: '#e9c46a', yellow: '#f7e08a', lemon: '#f7e08a', green: '#b8dbb0', mint: '#bfe8d6', purple: '#c9b3e6', lilac: '#d8c7ef', red: '#e2726a', chocolate: '#6b4226', black: '#2b2b2b', white: '#fbf8f2', orange: '#f4a261', teal: '#7cc6c1' };
+    const found = Object.keys(pal).filter(k => l.includes(k)).sort((a, b) => l.indexOf(a) - l.indexOf(b));
+    if (found[0]) S.cake.frosting = pal[found[0]];
+    if (found[1]) S.cake.piping = pal[found[1]];
+    if (l.includes('chocolate')) S.cake.sponge = '#7a4b2a';
+    if (/\b(one|single|1)[- ]tier/.test(l)) S.cake.tiers = 1; else if (/\b(two|2)[- ]tier/.test(l)) S.cake.tiers = 2; else if (/\b(three|3)[- ]tier/.test(l)) S.cake.tiers = 3;
+    if (l.includes('rocket')) S.cake.topper = 'rocket'; else if (l.includes('candle')) S.cake.topper = 'candles';
+    S.cake.useGLB = false; save(); render(); rebuildCake();
+    toast('Cake restyled from your prompt (simulated Meshy)');
+  }, 2400);
+}
+
+/* ---------- Slice card ---------- */
+function sliceIcon(i, size = 56) {
+  const c = S.cake;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 60 60" aria-hidden="true"><path d="M6 46 L54 30 L54 52 L6 52 Z" fill="${c.sponge}" stroke="${c.frosting}" stroke-width="2"/>
+  <rect x="6" y="39" width="48" height="3" fill="${c.cream}"/><path d="M6 46 L54 30 L54 34 L6 46Z" fill="${c.frosting}"/>
+  <path d="M6 46 L54 30 L48 22 Z" fill="${c.frosting}"/><circle cx="46" cy="25" r="2.5" fill="${c.piping}" stroke="#d9c7b5" stroke-width=".5"/>
+  <text x="18" y="50" font-size="9" font-weight="700" fill="#5a3d2b">${i + 1}</text></svg>`;
+}
+const reviewQs = () => (S.rewards.review.questions || '').split('\n').map(s => s.trim()).filter(Boolean);
+function openSlice(id) {
+  ensureSlices(); save();
+  const i = S.members.findIndex(m => m.id === id), m = S.members[i]; if (!m) return;
+  const sl = S.slices[id], R = S.rewards;
+  const msgs = S.messages.filter(x => x.to === id || (x.to === 'all' && x.from !== id));
+  const shouts = S.shoutouts.filter(x => x.to === id);
+  document.getElementById('modalBox').innerHTML = `
+    <div class="slicehead">${sliceIcon(i)}<div class="grow"><div class="muted">${esc(S.event.name)} · slice ${i + 1} of ${S.members.length}</div>
+      <h2 style="margin:2px 0">${esc(m.name)}'s slice</h2><div class="muted">${esc(m.email)}</div></div>
+      <button class="btn small ghost" data-act="closeModal" aria-label="Close">✕</button></div>
+    ${shouts.map(s => `<div class="reward s"><b>🌟 Shout-out from ${esc(nameOf(s.from))}</b><div>${esc(s.text)}</div></div>`).join('')}
+    <div><b>Messages on your slice</b>${msgs.map(x => `<div class="msg"><div class="from">${esc(nameOf(x.from))}${x.to === 'all' ? ' · to everyone' : ' · just for you'}</div>${esc(x.text)}</div>`).join('') || '<p class="muted">No messages yet — teammates can still add them.</p>'}</div>
+    ${R.voucher.on ? `<div class="reward"><b>💷 ${esc(money(R.voucher.amount, R.voucher.currency))} ${esc(R.voucher.kind.toLowerCase())}</b><div class="muted">${esc(R.voucher.provider)}</div>
+      <div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="code">${esc(sl.voucher)}</span><button class="btn small" data-act="copyCode" data-id="${id}">Copy</button><span class="muted">demo code</span></div></div>` : ''}
+    ${R.badge.on ? `<div class="reward b"><b>🏅 Badge</b><div style="margin:8px 0">${badgeSVG(m.name)}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" data-act="dlBadge" data-id="${id}">SVG (GitHub)</button><button class="btn small" data-act="dlBadgePng" data-id="${id}">PNG (Teams)</button><button class="btn small" data-act="copyMd">Copy README markdown</button></div></div>` : ''}
+    ${R.review.on ? `<div class="reward r"><b>📝 Review ticket <span class="code">${esc(sl.ticket)}</span></b>
+      ${sl.submitted ? `<div class="muted" style="margin-top:6px">Submitted ✓</div>${reviewQs().map((q, k) => `<div class="msg"><div class="from">${esc(q)}</div>${esc(sl.answers[k] || '')}</div>`).join('')}`
+      : reviewQs().map((q, k) => `<label>${esc(q)}</label><textarea id="rq${k}" style="min-height:56px"></textarea>`).join('') + `<div style="margin-top:8px"><button class="btn primary" data-act="submitReview" data-id="${id}">Submit review</button></div>`}</div>` : ''}
+  `;
+  document.getElementById('modal').classList.add('on');
+}
+function closeModal() { document.getElementById('modal').classList.remove('on'); }
+
+/* ---------- Badge ---------- */
+const slug = s => (s || 'badge').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+function badgeSVG(who) {
+  const b = S.rewards.badge, t = esc(b.title || 'Launch Crew'), ev = esc(S.event.name), w = 320, h = 96;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="max-width:100%;height:auto">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b.color}"/><stop offset="1" stop-color="#2b1d16"/></linearGradient></defs>
+  <rect width="${w}" height="${h}" rx="18" fill="url(#bg)"/>
+  <circle cx="48" cy="48" r="32" fill="#fff" opacity=".95"/><text x="48" y="60" text-anchor="middle" font-size="32">${esc(b.icon || '🎂')}</text>
+  <text x="94" y="38" fill="#fff" font-family="system-ui,sans-serif" font-size="18" font-weight="800">${t}</text>
+  <text x="94" y="58" fill="#fff" opacity=".85" font-family="system-ui,sans-serif" font-size="12">${ev}</text>
+  <text x="94" y="76" fill="#fff" opacity=".85" font-family="system-ui,sans-serif" font-size="12">${who ? esc(who) + ' · ' : ''}Launch Cake 🎂</text></svg>`;
+}
+function badgePNG(who) {
+  return new Promise(res => {
+    const img = new Image(), url = URL.createObjectURL(new Blob([badgeSVG(who)], { type: 'image/svg+xml' }));
+    img.onload = () => { const c = document.createElement('canvas'); c.width = 640; c.height = 192; c.getContext('2d').drawImage(img, 0, 0, 640, 192); URL.revokeObjectURL(url); c.toBlob(res, 'image/png'); };
+    img.src = url;
+  });
+}
+function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+function copy(t) { (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Copied'), () => toast(t)); }
+
+/* ---------- Countdown ---------- */
+function tickCountdown() {
+  const el = document.getElementById('countdown');
+  if (S.launched) { el.innerHTML = `<b>🎉 Launched!</b>${S.members.length} slices handed out`; return; }
+  const d = new Date(S.event.date) - Date.now();
+  if (isNaN(d)) { el.innerHTML = '<b>Set a launch date</b>'; return; }
+  if (d <= 0) { el.innerHTML = `<b>It's launch time!</b>Cut the cake`; return; }
+  const dd = Math.floor(d / 864e5), hh = Math.floor(d / 36e5) % 24, mm = Math.floor(d / 6e4) % 60, ss = Math.floor(d / 1e3) % 60;
+  el.innerHTML = `<b>${dd ? dd + 'd ' : ''}${hh}h ${mm}m ${ss}s</b>until ${esc(S.event.name)}`;
+}
+setInterval(tickCountdown, 1000); tickCountdown();
+
+render(); rebuildCake();
+</script>
+</body>
+</html>
