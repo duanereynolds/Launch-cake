@@ -128,9 +128,13 @@ ReviewAnswer id, slice_id, question_index, answer, submitted_at
 | **3 – Rewards for real** | Gift-card API, Open Badges 3.0, ticket push to ServiceNow / Jira / GitHub |
 | **4 – Teams & polish** | Teams app + Adaptive Cards, retro report, templates, analytics |
 
-## 7. Open questions
-- Who funds vouchers and who approves them (host, budget owner)?
-- Is the review ticket mandatory to unlock the voucher, or independent?
-- Can members see other people's slices / messages after launch?
-- One cake per event, or one per sub-team?
-- Data retention for photos and messages after the event.
+## 7. Product decisions (settled 2026-12-05, issue #1)
+
+| Question | Decision | What it means for the build |
+|---|---|---|
+| Who funds and approves vouchers? | **The host's budget; the host approves.** | Before launch the host sees the total (members × amount + overrides) and confirms it. No separate approver in v1. |
+| Is the review required to unlock the voucher? | **The host chooses per event.** | A "Require review before voucher" toggle on the rewards page. When on, the voucher stays locked on the slice until the review is submitted. |
+| Can members see other people's slices and messages? | **Own slice, plus a public wall.** | Each slice and its rewards are private to its owner. Messages sent to everyone, and shout-outs, appear on a team wall all members can see. Messages to one person stay private. |
+| One cake per event or per sub-team? | **One cake per event.** | Sub-team cakes may come later. |
+| How long is data kept after the event? | **30 days after the event is closed.** | The host can export all event data and the report, then close the event. 30 days after closing, photos, messages, review answers and the member list are deleted. Badges and aggregate totals stay. |
+| Max team size | **25 members per event.** | Enforced on the team page and the API. Revisit after the 3D performance spike (#11). |

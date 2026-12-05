@@ -120,7 +120,7 @@ jobs           (id, type, payload jsonb, status, run_after, attempts, last_error
 audit_log      (id, event_id, actor, action, data jsonb, at)
 ```
 
-**Event status machine:** `draft → open → live → launched → archived`. `open` sends invites; `live` is set when the control room opens; `launched` is set once and is idempotent.
+**Event status machine:** `draft → open → live → launched → closed → purged`. `open` sends invites; `live` is set when the control room opens; `launched` is set once and is idempotent; `closed` is set by the host after exporting the data; a daily job moves events to `purged` 30 days after closing and deletes personal data (see `SPEC.md` §7).
 
 **RLS rules (summary)**
 - Host/co-host: full access to rows of their events.
@@ -152,6 +152,8 @@ audit_log      (id, event_id, actor, action, data jsonb, at)
 | `GET /api/events/:id/my-slice` | member | Slice payload: design, index, count, messages, rewards |
 | `POST /api/slices/:sid/voucher/reveal` | member | Decrypt and return the code once; logs reveal |
 | `POST /api/slices/:sid/review` | member | Save answers; queue push to ServiceNow/Jira/GitHub |
+| `GET /api/events/:id/export` | host | Download all event data and the report (ZIP of CSV/JSON + photos) |
+| `POST /api/events/:id/close` | host | Close the event (after export); schedules the purge 30 days later |
 | `GET /api/badges/:aid` | public | Open Badges JSON (`.json`) and image (`.svg`/`.png`) |
 | `POST /api/jobs/run` | cron (secret) | Run due jobs |
 
@@ -185,7 +187,8 @@ Invite email → `/api/invite/:token` (hashed token, expires after the event + 3
 - Upload limits and MIME checks; images re-encoded server-side.
 - Rate limits on messages and launch.
 - Profanity filter + host hide on messages.
-- Data retention setting: delete photos/messages N days after archive.
+- Retention: host exports the data, then closes the event; 30 days after closing a purge job deletes photos, messages, review answers and member details. Badges and aggregate totals are kept.
+- Max 25 members per event, enforced in the API and the database.
 
 ---
 
